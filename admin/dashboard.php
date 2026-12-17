@@ -1,0 +1,20 @@
+<?php
+require_once __DIR__.'/../config.php';require_admin();$pdo=db();$adminPageTitle='Dashboard';$active='dashboard';
+$stats=[
+ 'bookings'=>(int)$pdo->query("SELECT COUNT(*) FROM bookings WHERE status='confirmed'")->fetchColumn(),
+ 'available'=>(int)$pdo->query("SELECT COUNT(*) FROM time_slots ts JOIN presentation_dates pd ON pd.id=ts.presentation_date_id LEFT JOIN bookings b ON b.slot_id=ts.id AND b.status='confirmed' WHERE pd.presentation_date>=CURDATE() AND pd.is_published=1 AND ts.status='available' AND b.id IS NULL")->fetchColumn(),
+ 'unavailable'=>(int)$pdo->query("SELECT COUNT(*) FROM time_slots WHERE status='unavailable'")->fetchColumn(),
+ 'dates'=>(int)$pdo->query("SELECT COUNT(*) FROM presentation_dates WHERE is_published=1")->fetchColumn()
+];
+$today=sri_lanka_now()->format('Y-m-d');$live=get_live_slots($pdo,$today);
+$recent=$pdo->query("SELECT b.id,b.group_number,b.project_name,pd.presentation_date,ts.start_time,ts.end_time FROM bookings b JOIN time_slots ts ON ts.id=b.slot_id JOIN presentation_dates pd ON pd.id=ts.presentation_date_id WHERE b.status='confirmed' ORDER BY b.created_at DESC LIMIT 8")->fetchAll();
+require __DIR__.'/../includes/header.php';require __DIR__.'/_layout.php';
+function admin_slot_name($s){if(!$s)return 'No scheduled slot';if(($s['status']??'')==='unavailable')return 'Unavailable';return !empty($s['booking_id'])?'Group '.$s['group_number']:'Not booked';}
+?>
+<div class="admin-content"><div class="admin-heading"><div><h1>Good day, <?= e($_SESSION['admin_name']??'Administrator') ?></h1><p>Here's an overview of your presentation schedule.</p></div><a class="btn-primary" href="<?= e(url('admin/manage-dates.php')) ?>"><i class="fa-solid fa-plus"></i> Create presentation date</a></div>
+<div class="stats"><?php foreach([['Total bookings',$stats['bookings'],'fa-ticket'],['Available slots',$stats['available'],'fa-clock'],['Unavailable slots',$stats['unavailable'],'fa-ban'],['Presentation dates',$stats['dates'],'fa-calendar-check']] as $st): ?><div class="admin-card"><div class="stat-label"><?= e($st[0]) ?> <i class="fa-solid <?= e($st[2]) ?>" style="float:right;color:var(--maroon)"></i></div><div class="stat-number"><?= (int)$st[1] ?></div></div><?php endforeach; ?></div>
+<div class="admin-grid"><div class="admin-card"><h3>Live presentation overview <small style="float:right;color:var(--muted);font:10px 'DM Sans'"><?= e(sri_lanka_now()->format('h:i A')) ?> · Sri Lanka time</small></h3>
+<?php foreach(['previous'=>'Previous','current'=>'Current','next'=>'Next'] as $key=>$label):$s=$live[$key];?><div class="schedule-row"><div><b><?= e($label) ?> · <?= $s?e(format_time($s['start_time']).' – '.format_time($s['end_time'])):'—' ?></b><br><small style="color:var(--muted)"><?= e(admin_slot_name($s)) ?><?= $s&&!empty($s['project_name'])?' · '.e($s['project_name']):'' ?></small></div><span class="pill <?= $key==='current'?'unavailable':'available' ?>"><?= strtoupper($key) ?></span></div><?php endforeach; ?></div>
+<div class="admin-card"><h3>Quick actions</h3><p><a class="btn-secondary" href="<?= e(url('admin/calendar.php')) ?>">Open presentation calendar</a></p><p><a class="btn-secondary" href="<?= e(url('admin/manage-dates.php')) ?>">Generate time slots</a></p><p><a class="btn-secondary" href="<?= e(url('admin/bookings.php')) ?>">View all bookings</a></p></div></div>
+<div class="admin-card"><h3>Recent group bookings</h3><table class="data-table"><thead><tr><th>Group</th><th>Project</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody><?php foreach($recent as $b):?><tr><td>Group <?= e($b['group_number']) ?></td><td><?= e($b['project_name']) ?></td><td><?= e(date('d M Y',strtotime($b['presentation_date']))) ?></td><td><?= e(format_time($b['start_time']).' – '.format_time($b['end_time'])) ?></td><td><a href="<?= e(url('admin/booking-details.php?id='.(int)$b['id'])) ?>">View</a></td></tr><?php endforeach;?><?php if(!$recent):?><tr><td colspan="5">No bookings yet.</td></tr><?php endif;?></tbody></table></div></div>
+<?php require __DIR__.'/_footer.php'; ?>

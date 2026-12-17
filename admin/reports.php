@@ -1,0 +1,7 @@
+<?php
+require_once __DIR__.'/../config.php';require_admin();$pdo=db();$adminPageTitle='Reports';$active='reports';
+$rows=$pdo->query("SELECT pd.presentation_date,COUNT(ts.id) total_slots,SUM(CASE WHEN b.id IS NOT NULL THEN 1 ELSE 0 END) booked,SUM(ts.status='unavailable') unavailable FROM presentation_dates pd LEFT JOIN time_slots ts ON ts.presentation_date_id=pd.id LEFT JOIN bookings b ON b.slot_id=ts.id AND b.status='confirmed' GROUP BY pd.id ORDER BY pd.presentation_date DESC")->fetchAll();
+require __DIR__.'/../includes/header.php';require __DIR__.'/_layout.php';
+?>
+<div class="admin-content"><div class="admin-heading"><div><h1>Presentation reports</h1><p>Slot allocation and booking summary by presentation date.</p></div></div><div class="admin-card"><table class="data-table"><thead><tr><th>Presentation date</th><th>Total slots</th><th>Booked</th><th>Available</th><th>Unavailable</th></tr></thead><tbody><?php foreach($rows as $r):$available=(int)$r['total_slots']-(int)$r['booked']-(int)$r['unavailable'];?><tr><td><?= e(date('d M Y',strtotime($r['presentation_date']))) ?></td><td><?= (int)$r['total_slots'] ?></td><td><?= (int)$r['booked'] ?></td><td><?= max(0,$available) ?></td><td><?= (int)$r['unavailable'] ?></td></tr><?php endforeach;?><?php if(!$rows):?><tr><td colspan="5">No report data yet.</td></tr><?php endif;?></tbody></table></div></div>
+<?php require __DIR__.'/_footer.php'; ?>
