@@ -1,0 +1,17 @@
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+*.local.php
+
+# Runtime student submissions (keep the upload protection file)
+uploads/projects/*
+!uploads/projects/.htaccess
+
+# Legacy seeded administrator SQL helper contained an example credential
+database/create-admin.sql
+
+# Logs and temporary files
+*.log
+.DS_Store
+Thumbs.db
